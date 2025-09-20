@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    environment:
+      SA_PASSWORD: "Your_password123"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433"
+
+  stockservice:
+    build: ./StockService
+    depends_on:
+      - sqlserver
+      - rabbitmq
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=stockdb;User Id=sa;Password=Your_password123;
+
+  salesservice:
+    build: ./SalesService
+    depends_on:
+      - rabbitmq
+      - stockservice
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=salesdb;User Id=sa;Password=Your_password123;
+      - STOCKSERVICE__URL=http://stockservice
+
+  apigateway:
+    build: ./ApiGateway
+    ports:
+      - "5000:80"
+    depends_on:
+      - stockservice
+      - salesservice
